@@ -13,36 +13,46 @@ const ERLAUBT = /^wss:\/\/[a-z0-9.-]+\.livekit\.cloud$/i.test(URL_ || "") || /^w
 const RAUM = TOKEN ? TOKEN.split(".")[2].slice(0, 16) : "x";      // Kennung für den lokalen Mitschnitt dieses Links
 
 // ---- Lokaler Mitschnitt: Stücke in der Datenbank des Browsers, damit nichts verloren geht ----
+const STUECK = 96000;        // ein Stück = eine Sekunde (48 kHz, 16 Bit, mono); alle Stücke sind gleich lang
 const Speicher = {
   db: null,
   open() {
     return new Promise((ok, no) => {
-      const r = indexedDB.open("sp-gast", 1);
-      r.onupgradeneeded = () => r.result.createObjectStore("stuecke", { autoIncrement: true }).createIndex("raum", "raum");
+      const r = indexedDB.open("sp-gast", 2);
+      r.onupgradeneeded = () => {
+        if (r.result.objectStoreNames.contains("stuecke")) r.result.deleteObjectStore("stuecke");
+        r.result.createObjectStore("ton", { keyPath: ["raum", "nr"] });
+      };
       r.onsuccess = () => { this.db = r.result; ok(); };
       r.onerror = () => no(r.error);
     });
   },
-  add(buf) {
+  bereich() { return IDBKeyRange.bound([RAUM, 0], [RAUM, Number.MAX_SAFE_INTEGER]); },
+  add(nr, buf) {
     return new Promise((ok, no) => {
-      const t = this.db.transaction("stuecke", "readwrite");
-      t.objectStore("stuecke").add({ raum: RAUM, pcm: new Blob([buf]) });
+      const t = this.db.transaction("ton", "readwrite");
+      t.objectStore("ton").put({ raum: RAUM, nr, pcm: buf });
       t.oncomplete = ok; t.onerror = () => no(t.error);
+    });
+  },
+  get(nr) {
+    return new Promise((ok, no) => {
+      const r = this.db.transaction("ton").objectStore("ton").get([RAUM, nr]);
+      r.onsuccess = () => ok(r.result ? r.result.pcm : null); r.onerror = () => no(r.error);
     });
   },
   all() {
     return new Promise((ok, no) => {
       const out = [];
-      const c = this.db.transaction("stuecke").objectStore("stuecke").index("raum").openCursor(IDBKeyRange.only(RAUM));
-      c.onsuccess = () => { const k = c.result; if (k) { out.push(k.value.pcm); k.continue(); } else ok(out); };
+      const c = this.db.transaction("ton").objectStore("ton").openCursor(this.bereich());
+      c.onsuccess = () => { const k = c.result; if (k) { out.push(new Blob([k.value.pcm])); k.continue(); } else ok(out); };
       c.onerror = () => no(c.error);
     });
   },
   clear() {
     return new Promise((ok, no) => {
-      const t = this.db.transaction("stuecke", "readwrite");
-      const c = t.objectStore("stuecke").index("raum").openCursor(IDBKeyRange.only(RAUM));
-      c.onsuccess = () => { const k = c.result; if (k) { k.delete(); k.continue(); } };
+      const t = this.db.transaction("ton", "readwrite");
+      t.objectStore("ton").delete(this.bereich());
       t.oncomplete = ok; t.onerror = () => no(t.error);
     });
   },
@@ -58,6 +68,53 @@ function wavKopf(bytes, rate) {
 
 
 let ctx, werk, quelle, strom, raum, spur, rate = 48000, frames = 0, schreibt = Promise.resolve(), nimmtAuf = false, stumm = false, wach = null;
+
+// ---- Der Mitschnitt geht von selbst zu den beiden: stückweise durch denselben Raum, im Hintergrund ----
+// Die App sagt alle zwei Sekunden, wie viel bei ihr liegt (stand.ton). Fehlt etwas, geht es von dort noch einmal los.
+let SITZUNG = 0;                  // Kennung dieses Mitschnitts (neu bei jedem Beitreten)
+let stuecke = 0;                  // so viele Stücke liegen in der Datenbank
+let gesendet = 0, bestaetigt = 0; // Bytes: abgeschickt / bei den beiden angekommen
+let marke = null;                 // bis hierher (Bytes) gehört der Ton zur letzten Aufnahme; null = es lief noch keine
+let markeOffen = false;           // die Aufnahme ist gerade zu Ende: Das nächste volle Stück schließt sie ab
+let kannTon = false;              // die App der beiden nimmt den Mitschnitt an (ältere Fassungen tun das nicht)
+let stillstand = 0;               // so oft hintereinander kam dieselbe Bestätigung, obwohl mehr unterwegs ist
+const PAKET = 14000;
+const pause = ms => new Promise(r => setTimeout(r, ms));
+const angekommen = () => marke !== null && bestaetigt >= marke;
+
+async function sende() {
+  let nr = -1, puffer = null;
+  const meine = SITZUNG;
+  while (raum && !beendet && meine === SITZUNG) {
+    const da = raum.state === "connected" && raum.remoteParticipants.size > 0;
+    if (!da || !kannTon || gesendet >= stuecke * STUECK) { await pause(250); continue; }
+    const n = Math.floor(gesendet / STUECK), ab = gesendet % STUECK;
+    try {
+      if (n !== nr) { puffer = await Speicher.get(n); nr = n; }
+      if (!puffer) { await pause(250); nr = -1; continue; }
+      const teil = new Uint8Array(puffer, ab, Math.min(PAKET, STUECK - ab));
+      const paket = new Uint8Array(8 + teil.length), kopf = new DataView(paket.buffer);
+      kopf.setUint32(0, SITZUNG, true); kopf.setUint32(4, gesendet, true); paket.set(teil, 8);
+      const von = gesendet;
+      await raum.localParticipant.publishData(paket, { reliable: true, topic: "ton" });
+      if (gesendet === von) gesendet += teil.length;          // inzwischen zurückgesetzt? Dann von dort weiter.
+      // Während des Gesprächs höchstens doppelt so schnell wie der Ton entsteht, damit die Stimme Vorrang hat.
+      // Ist die Aufnahme zu Ende, darf der Rest so schnell durch, wie die Leitung hergibt.
+      if (!(marke !== null && bestaetigt < marke)) await pause(teil.length / (2 * STUECK) * 1000);
+    } catch (e) { await pause(500); }
+  }
+}
+
+function bestaetige(ton) {
+  const n = ton && ton.s === SITZUNG ? ton.n : 0;
+  if (n === bestaetigt && gesendet > n + 20 * PAKET) { if (++stillstand >= 3) { gesendet = n; stillstand = 0; } } else stillstand = 0;
+  if (n < bestaetigt && gesendet > n) gesendet = n;          // die App hat neu angefangen
+  bestaetigt = n;
+}
+function setzeMarke() {
+  marke = stuecke * STUECK; markeOffen = false;
+  if (raum) raum.localParticipant.publishData(new TextEncoder().encode("marke " + SITZUNG + " " + marke + " " + rate), { reliable: true, topic: "gast" }).catch(() => {});
+}
 
 // Wellenformen wie in der App: gespiegelt, neuester Wert rechts, nach links verblassend.
 const wellen = [[], []];          // 0 = die beiden (was du hörst), 1 = du
@@ -110,7 +167,13 @@ async function mikrofon(id) {
     werk = new AudioWorkletNode(ctx, "mitschnitt", { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 1 });
     werk.port.onmessage = e => {
       if (e.data.peak !== undefined) pegel(e.data.peak);
-      if (e.data.pcm && nimmtAuf) { frames += e.data.pcm.byteLength / 2; schreibt = schreibt.then(() => Speicher.add(e.data.pcm)).catch(() => {}); zeigeMitschnitt(); }
+      if (e.data.pcm && nimmtAuf) {
+        frames += e.data.pcm.byteLength / 2;
+        const nr = stuecke, pcm = e.data.pcm;
+        schreibt = schreibt.then(() => Speicher.add(nr, pcm)).catch(() => {});
+        schreibt.then(() => { stuecke = Math.max(stuecke, nr + 1); if (markeOffen) setzeMarke(); });
+        zeigeMitschnitt();
+      }
     };
   }
   rate = ctx.sampleRate;
@@ -125,7 +188,10 @@ async function mikrofon(id) {
 }
 
 function zeit(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return m + ":" + String(r).padStart(2, "0"); }
-function zeigeMitschnitt() { $("mitschnitt").textContent = "Mitschnitt " + zeit(frames / rate); }
+function zeigeMitschnitt() {
+  const offen = Math.max(0, frames * 2 - bestaetigt) / STUECK;          // Sekunden, die noch nicht bei den beiden liegen
+  $("mitschnitt").textContent = "Mitschnitt " + zeit(frames / rate) + (offen > 20 ? " · " + zeit(offen) + " unterwegs" : "");
+}
 function pruefe() { $("los").disabled = !($("ok1").checked && $("ok2").checked && strom); }
 
 async function beitreten() {
@@ -146,7 +212,11 @@ async function beitreten() {
     raum.on(LK.RoomEvent.Disconnected, () => { if (!$("drin").hidden) { $("stand").textContent = "Verbindung getrennt. Lade die Seite neu, um wieder beizutreten."; $("punkt").className = "dot"; } });
     raum.on(LK.RoomEvent.DataReceived, (bytes, wer, art, thema) => {
       if (thema !== "stand") return;
+      const lief = stand && stand.rec;
       try { stand = JSON.parse(new TextDecoder().decode(bytes)); } catch (e) { return; }
+      if (stand.ton) { kannTon = true; bestaetige(stand.ton); }
+      if (stand.rec && !lief) { marke = null; markeOffen = false; }     // eine neue Aufnahme läuft
+      if (!stand.rec && lief) markeOffen = true;                         // zu Ende: Das nächste volle Stück schließt ab
       if (stand.ende) { beenden(); return; }      // die beiden haben den Raum geschlossen
       lage();
     });
@@ -155,12 +225,13 @@ async function beitreten() {
       { audioPreset: LK.AudioPresets.musicHighQuality, dtx: false, red: true, source: LK.Track.Source.Microphone });
     spur = pub.track;
     await raum.startAudio();
-    frames = 0; await Speicher.clear(); nimmtAuf = true;
+    frames = 0; stuecke = 0; gesendet = 0; bestaetigt = 0; marke = null; markeOffen = false; kannTon = false;
+    await Speicher.clear(); SITZUNG = crypto.getRandomValues(new Uint32Array(1))[0] || 1; nimmtAuf = true; sende();
     try { wach = await navigator.wakeLock.request("screen"); } catch (e) {}
     show("vorher", false); show("drin"); lage();
     if (NAME) $("ich").textContent = NAME;
     takt = setInterval(messe, 50);
-    window.onbeforeunload = e => { e.preventDefault(); e.returnValue = ""; };
+    window.onbeforeunload = e => { if (fertig()) return; e.preventDefault(); e.returnValue = ""; };
   } catch (e) {
     $("fehler").textContent = "Das hat nicht geklappt: " + (e && e.message ? e.message : e);
     $("los").disabled = false;
@@ -171,15 +242,22 @@ let stand = null;
 function lage() {
   if (!raum || $("drin").hidden) return;
   const da = raum.remoteParticipants.size > 0, rec = da && stand && stand.rec;
+  const vorbei = da && !rec && (marke !== null || markeOffen);         // es lief schon eine Aufnahme, sie ist zu Ende
   $("punkt").className = "dot " + (rec ? "rec" : da ? "on" : "");
-  $("stand").textContent = rec ? "Aufnahme läuft" : da ? "Verbunden, ihr hört euch" : "Warte auf die beiden …";
+  $("stand").textContent = rec ? "Aufnahme läuft" : vorbei ? "Die Aufnahme ist fertig" : da ? "Verbunden, ihr hört euch" : "Warte auf die beiden …";
   show("uhr", !!rec); if (rec) $("uhr").textContent = zeit(stand.t);
   $("titel").textContent = stand && stand.titel ? stand.titel : "";
-  $("hinweis").textContent = rec ? "Alles, was du sagst, ist jetzt in der Folge." : da ? "Die Aufnahme läuft noch nicht. Ihr könnt euch schon unterhalten." : "Sobald die beiden da sind, hört ihr euch.";
+  $("hinweis").textContent = rec ? "Alles, was du sagst, ist jetzt in der Folge."
+    : vorbei ? (!kannTon ? "Ihr könnt noch reden. Lass die Seite bitte offen, bis die beiden den Raum schließen."
+        : angekommen() ? "Dein Ton ist bei den beiden angekommen. Du musst nichts weiter tun." : "Dein Ton wird noch übertragen. Lass die Seite bitte kurz offen.")
+    : da ? "Die Aufnahme läuft noch nicht. Ihr könnt euch schon unterhalten." : "Sobald die beiden da sind, hört ihr euch.";
+  zeigeMitschnitt();
 }
+// Nichts mehr zu retten: Entweder lief keine Aufnahme, oder ihr Ton liegt vollständig bei den beiden.
+function fertig() { return !(stand && stand.rec) && !markeOffen && (marke === null || bestaetigt >= marke); }
 
 async function verlassen() {
-  if (!confirm("Gespräch wirklich verlassen?")) return;
+  if (!confirm(fertig() ? "Gespräch wirklich verlassen?" : "Dein Ton ist noch nicht ganz bei den beiden. Trotzdem verlassen?")) return;
   await beenden();
 }
 
@@ -192,7 +270,15 @@ async function beenden() {
   if (wach) try { wach.release(); } catch (e) {}
   if (takt) clearInterval(takt);
   await schreibt;
-  show("drin", false); danach();
+  show("drin", false);
+  if (fertig()) {                // alles ist drüben (oder es lief keine Aufnahme): Der Gast muss nichts sichern
+    await Speicher.clear().catch(() => {});
+    window.onbeforeunload = null;
+    if (marke === null) $("danketext").textContent = "Es lief keine Aufnahme. Du kannst diese Seite schließen.";
+    show("danke");
+    return;
+  }
+  danach();
 }
 
 async function danach() {
@@ -209,7 +295,6 @@ async function danach() {
     a.click();
     $("gesichert").textContent = "Die Datei liegt jetzt in deinem Download-Ordner. Wenn sie bei den beiden angekommen ist, kannst du sie hier löschen.";
     show("loeschen"); window.onbeforeunload = null;
-    if ($("wieder")) { $("wieder").disabled = false; $("gesichert").textContent = "Gesichert. Du kannst jetzt wieder beitreten; der neue Teil wird eine zweite Datei."; show("loeschen", false); }
   };
   $("loeschen").onclick = async () => { if (confirm("Die Aufnahme von diesem Gerät löschen?")) { await Speicher.clear(); $("gesichert").textContent = "Gelöscht."; $("sichern").disabled = true; show("loeschen", false); } };
 }
@@ -218,10 +303,6 @@ async function danach() {
   if (!URL_ || !TOKEN || !LK || !ERLAUBT || TOKEN.split(".").length !== 3) { show("kaputt"); return; }   // nur zu LiveKit, nirgendwohin sonst
   if (NAME) $("hallo").textContent = "Schön, dass du dabei bist, " + NAME;
   await Speicher.open();
-  // Liegt von diesem Link noch ein Mitschnitt hier (Seite neu geladen, Browser abgestürzt)? Dann erst sichern lassen.
-  const alt = await Speicher.all();
-  if (alt.length) { $("gesichert").textContent = "Von vorhin liegt noch eine Aufnahme auf diesem Gerät."; danach(); const b = document.createElement("button"); b.id = "wieder"; b.textContent = "Wieder beitreten"; b.disabled = true; b.title = "Erst die Tonspur sichern, dann geht es weiter.";
-    b.onclick = async () => { await Speicher.clear(); location.reload(); }; $("nachher").append(b); return; }
   show("vorher");
   ["ok1", "ok2", "ok3"].forEach(i => $(i).onchange = pruefe);
   $("mikro").onclick = async () => {
