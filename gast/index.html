@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src wss://*.livekit.cloud https://*.livekit.cloud ws://127.0.0.1:7880 ws://localhost:7880 http://127.0.0.1:7880 http://localhost:7880; media-src 'self' blob: mediastream:; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Zu Gast im Podcast</title>
+<style>
+  :root { --sand:#F2F2F7; --paper:#FFFFFF; --track:#E5E5EA; --line:rgba(60,60,67,.18); --ink:#000; --soft:rgba(60,60,67,.6);
+          --accent:#1F3A5F; --clay:#C8553D; --ochre:#D99A2B; --ok:#34C759; }
+  @media (prefers-color-scheme: dark) {
+    :root { --sand:#1C1C1E; --paper:#2C2C2E; --track:#3A3A3C; --line:rgba(84,84,88,.6); --ink:#fff; --soft:rgba(235,235,245,.6);
+            --accent:#7FA8E0; --clay:#E4735A; --ochre:#E5AE4A; }
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--sand); color:var(--ink); font:15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  main { max-width:560px; margin:0 auto; padding:36px 20px 60px; }
+  .over { font-size:10px; letter-spacing:2.5px; color:var(--soft); font-weight:500; }
+  h1 { font-size:22px; font-weight:600; margin:2px 0 22px; }
+  h2 { font-size:15px; font-weight:600; margin:0 0 8px; }
+  .card { background:var(--paper); border-radius:16px; padding:18px; margin-bottom:16px; }
+  p { margin:0 0 10px; } p:last-child { margin-bottom:0; }
+  .soft { color:var(--soft); font-size:13px; }
+  label.check { display:flex; gap:10px; align-items:flex-start; padding:8px 0; cursor:pointer; }
+  label.check input { margin-top:3px; width:17px; height:17px; accent-color:var(--accent); flex:none; }
+  select { width:100%; font:inherit; padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--sand); color:var(--ink); }
+  button { font:inherit; font-weight:600; border:0; border-radius:999px; padding:11px 22px; cursor:pointer; }
+  button.main { background:var(--accent); color:#fff; } @media (prefers-color-scheme: dark) { button.main { color:#0b1626; } }
+  button.softb { background:color-mix(in srgb, var(--accent) 12%, transparent); color:var(--accent); }
+  button.clay { background:var(--clay); color:#fff; }
+  button:disabled { opacity:.4; cursor:default; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .meter { height:8px; background:var(--track); border-radius:4px; overflow:hidden; margin-top:10px; }
+  .meter i { display:block; height:100%; width:0; background:var(--accent); border-radius:4px; transition:width .08s linear; }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--track); flex:none; }
+  .dot.on { background:var(--ok); } .dot.rec { background:var(--clay); animation:pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity:.35; } }
+  .big { font-size:17px; font-weight:600; }
+  .clock { font-variant-numeric:tabular-nums; font-size:34px; font-weight:600; font-family:ui-rounded, -apple-system, system-ui, sans-serif; }
+  .warn { color:var(--clay); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="over">PODCAST</div>
+  <h1>Schröder + Pröchel</h1>
+
+  <!-- Link kaputt -->
+  <section id="kaputt" class="card" hidden>
+    <h2>Dieser Link ist unvollständig</h2>
+    <p class="soft">Bitte den Link noch einmal ganz kopieren, oder die beiden um einen neuen bitten.</p>
+  </section>
+
+  <!-- Vorbereitung -->
+  <section id="vorher" hidden>
+    <div class="card">
+      <h2 id="hallo">Schön, dass du dabei bist</h2>
+      <p>Du redest gleich über diese Seite mit. Du brauchst einen Laptop oder Computer, ein Mikrofon und <b>Kopfhörer</b>.</p>
+      <p class="soft">Ohne Kopfhörer landen die Stimmen der anderen in deinem Mikrofon und hallen in der Folge nach.</p>
+    </div>
+    <div class="card">
+      <h2>Bevor es losgeht</h2>
+      <label class="check"><input type="checkbox" id="ok1"><span>Ich bin einverstanden, dass das Gespräch aufgenommen und als Podcast-Folge veröffentlicht wird.</span></label>
+      <label class="check"><input type="checkbox" id="ok2"><span>Ich weiß, dass eine KI-Stimme („Margot“) mitredet und dass dafür mitgeschrieben wird, was gesagt wird.</span></label>
+      <label class="check"><input type="checkbox" id="ok3"><span>Ich trage Kopfhörer.</span></label>
+      <p class="soft" style="margin-top:8px">Dein Ton läuft über den Dienst LiveKit zu den beiden. Zusätzlich nimmt dein Browser deine Stimme in voller Qualität auf; die Datei bleibt auf deinem Gerät, bis du sie selbst weitergibst.</p>
+    </div>
+    <div class="card">
+      <h2>Mikrofon</h2>
+      <div class="row"><button class="softb" id="mikro">Mikrofon erlauben</button><span class="soft" id="mikrotext">Der Browser fragt gleich nach.</span></div>
+      <div id="wahl" hidden style="margin-top:12px">
+        <select id="geraet"></select>
+        <div class="meter"><i id="pegel0"></i></div>
+        <p class="soft" style="margin-top:8px">Sprich kurz: Der Balken sollte deutlich ausschlagen.</p>
+      </div>
+    </div>
+    <div class="row">
+      <button class="main" id="los" disabled>Beitreten</button>
+      <span class="soft warn" id="fehler"></span>
+    </div>
+  </section>
+
+  <!-- Im Gespräch -->
+  <section id="drin" hidden>
+    <div class="card">
+      <div class="row"><span class="dot" id="punkt"></span><span class="big" id="stand">Verbinde …</span></div>
+      <div class="clock" id="uhr" hidden>0:00</div>
+      <p class="soft" id="hinweis" style="margin-top:8px">Sobald die beiden da sind, hört ihr euch.</p>
+    </div>
+    <div class="card">
+      <h2>Dein Mikrofon</h2>
+      <div class="meter"><i id="pegel1"></i></div>
+      <div class="row" style="margin-top:14px">
+        <button class="softb" id="stumm">Stumm schalten</button>
+        <button class="softb" id="hand">Ich will was sagen</button>
+      </div>
+      <p class="soft" id="mitschnitt" style="margin-top:12px"></p>
+    </div>
+    <div class="row"><button class="clay" id="ende">Gespräch verlassen</button></div>
+  </section>
+
+  <!-- Danach -->
+  <section id="nachher" hidden>
+    <div class="card">
+      <h2>Danke, das war's fast</h2>
+      <p>Dein Browser hat deine Stimme in voller Qualität aufgenommen. Bitte sichere die Datei und schick sie den beiden, zum Beispiel über einen Link aus iCloud, Google Drive oder WeTransfer.</p>
+      <p class="soft" id="groesse"></p>
+      <div class="row" style="margin-top:8px">
+        <button class="main" id="sichern">Tonspur sichern</button>
+        <button class="softb" id="loeschen" hidden>Vom Gerät löschen</button>
+      </div>
+      <p class="soft" id="gesichert" style="margin-top:10px"></p>
+    </div>
+    <p class="soft">Bitte lass diese Seite offen, bis die Datei gesichert ist.</p>
+  </section>
+</main>
+
+<script src="livekit-client.js"></script>
+<script src="gast.js"></script>
+
+</body>
+</html>
