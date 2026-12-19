@@ -6,47 +6,76 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src wss://*.livekit.cloud https://*.livekit.cloud ws://127.0.0.1:7880 ws://localhost:7880 http://127.0.0.1:7880 http://localhost:7880; media-src 'self' blob: mediastream:; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
 <title>Zu Gast im Podcast</title>
 <style>
   :root { --sand:#F2F2F7; --paper:#FFFFFF; --track:#E5E5EA; --line:rgba(60,60,67,.18); --ink:#000; --soft:rgba(60,60,67,.6);
-          --accent:#1F3A5F; --clay:#C8553D; --ochre:#D99A2B; --ok:#34C759; }
+          --accent:#1F3A5F; --clay:#C8553D; --ochre:#D99A2B; --ok:#34C759; --onaccent:#fff; --glow:.34; }
   @media (prefers-color-scheme: dark) {
     :root { --sand:#1C1C1E; --paper:#2C2C2E; --track:#3A3A3C; --line:rgba(84,84,88,.6); --ink:#fff; --soft:rgba(235,235,245,.6);
-            --accent:#7FA8E0; --clay:#E4735A; --ochre:#E5AE4A; }
+            --accent:#7FA8E0; --clay:#E4735A; --ochre:#E5AE4A; --onaccent:#0b1626; --glow:.22; }
+    .logo.hell { display:none; }
   }
+  @media not (prefers-color-scheme: dark) { .logo.dunkel { display:none; } }
   * { box-sizing:border-box; }
-  html, body { margin:0; background:var(--sand); color:var(--ink); font:15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
-  main { max-width:560px; margin:0 auto; padding:36px 20px 60px; }
-  .over { font-size:10px; letter-spacing:2.5px; color:var(--soft); font-weight:500; }
-  h1 { font-size:22px; font-weight:600; margin:2px 0 22px; }
-  h2 { font-size:15px; font-weight:600; margin:0 0 8px; }
-  .card { background:var(--paper); border-radius:16px; padding:18px; margin-bottom:16px; }
+  html, body { margin:0; min-height:100%; background:var(--sand); color:var(--ink); font:13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  /* Der Hintergrund der App: drei große, weiche Kreise in den Logofarben */
+  .grund { position:fixed; inset:0; overflow:hidden; z-index:0; pointer-events:none; }
+  .grund i { position:absolute; border-radius:50%; filter:blur(90px); opacity:var(--glow); }
+  .grund i:nth-child(1) { width:520px; height:520px; left:-180px; top:-200px; background:var(--accent); }
+  .grund i:nth-child(2) { width:460px; height:460px; right:-170px; top:-140px; background:var(--clay); }
+  .grund i:nth-child(3) { width:560px; height:560px; left:30%; bottom:-340px; background:var(--ochre); }
+  main { position:relative; z-index:1; max-width:600px; margin:0 auto; padding:28px 20px 60px; }
+  header { display:flex; align-items:center; gap:12px; margin-bottom:22px; }
+  .logo { width:44px; height:44px; flex:none; }
+  .over { font-size:9px; letter-spacing:2.5px; color:var(--soft); font-weight:500; }
+  h1 { font-size:21px; font-weight:600; margin:0; line-height:1.2; }
+  h2 { font-size:13px; font-weight:500; margin:0 0 8px; }
+  .card { background:var(--paper); border-radius:16px; padding:16px; margin-bottom:16px; }
   p { margin:0 0 10px; } p:last-child { margin-bottom:0; }
-  .soft { color:var(--soft); font-size:13px; }
-  label.check { display:flex; gap:10px; align-items:flex-start; padding:8px 0; cursor:pointer; }
-  label.check input { margin-top:3px; width:17px; height:17px; accent-color:var(--accent); flex:none; }
-  select { width:100%; font:inherit; padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--sand); color:var(--ink); }
-  button { font:inherit; font-weight:600; border:0; border-radius:999px; padding:11px 22px; cursor:pointer; }
-  button.main { background:var(--accent); color:#fff; } @media (prefers-color-scheme: dark) { button.main { color:#0b1626; } }
-  button.softb { background:color-mix(in srgb, var(--accent) 12%, transparent); color:var(--accent); }
-  button.clay { background:var(--clay); color:#fff; }
+  .soft { color:var(--soft); font-size:12px; }
+  .gruppe { font-size:11px; font-weight:500; color:var(--soft); margin:0 0 6px; }
+  label.check { display:flex; gap:10px; align-items:flex-start; padding:7px 0; cursor:pointer; }
+  label.check input { margin-top:2px; width:16px; height:16px; accent-color:var(--accent); flex:none; }
+  select { width:100%; font:inherit; padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:var(--sand); color:var(--ink); }
+  /* Knöpfe: Kapseln aus Glas, wie in der App */
+  button { font:inherit; font-size:13px; font-weight:600; border:0; border-radius:999px; padding:9px 18px; cursor:pointer; color:var(--accent);
+           background:color-mix(in srgb, var(--accent) 10%, transparent); -webkit-backdrop-filter:blur(18px) saturate(1.6); backdrop-filter:blur(18px) saturate(1.6);
+           box-shadow:inset 0 0 0 .5px color-mix(in srgb, var(--ink) 10%, transparent); transition:transform .12s ease, background .2s ease, opacity .2s ease; }
+  button:active:not(:disabled) { transform:scale(.97); }
+  button.main { background:color-mix(in srgb, var(--accent) 92%, transparent); color:var(--onaccent); }
+  button.clay { background:color-mix(in srgb, var(--clay) 92%, transparent); color:#fff; }
+  button.plain { background:none; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; color:var(--clay); font-weight:500; padding:9px 6px; }
+  button.gross { font-size:15px; padding:13px 26px; }
+  button.an { background:color-mix(in srgb, var(--clay) 92%, transparent); color:#fff; }
   button:disabled { opacity:.4; cursor:default; }
   .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
-  .meter { height:8px; background:var(--track); border-radius:4px; overflow:hidden; margin-top:10px; }
-  .meter i { display:block; height:100%; width:0; background:var(--accent); border-radius:4px; transition:width .08s linear; }
-  .dot { width:10px; height:10px; border-radius:50%; background:var(--track); flex:none; }
+  .platz { flex:1; }
+  .meter { height:6px; background:var(--track); border-radius:3px; overflow:hidden; margin-top:10px; }
+  .meter i { display:block; height:100%; width:0; background:var(--accent); border-radius:3px; transition:width .08s linear; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--track); flex:none; }
   .dot.on { background:var(--ok); } .dot.rec { background:var(--clay); animation:pulse 1.4s ease-in-out infinite; }
-  @keyframes pulse { 50% { opacity:.35; } }
-  .big { font-size:17px; font-weight:600; }
-  .clock { font-variant-numeric:tabular-nums; font-size:34px; font-weight:600; font-family:ui-rounded, -apple-system, system-ui, sans-serif; }
+  @keyframes pulse { 50% { opacity:.35; transform:scale(.8); } }
+  .big { font-size:15px; font-weight:600; }
+  .clock { font-variant-numeric:tabular-nums; font-size:44px; line-height:1; font-weight:600; font-family:ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif; }
+  .bahn { position:relative; height:74px; }
+  .bahn canvas { position:absolute; inset:0; width:100%; height:100%; }
+  .bahn span { position:relative; font-size:12px; font-weight:600; }
+  .bahn .recht { position:absolute; right:2px; top:0; font-size:11px; font-weight:400; color:var(--soft); }
+  .haar { height:.5px; background:var(--line); margin:6px 0; }
   .warn { color:var(--clay); }
+  .fuss { text-align:center; margin-top:26px; font-size:11px; color:var(--soft); }
   [hidden] { display:none !important; }
+  @media (prefers-reduced-motion: reduce) { .dot.rec { animation:none; } button { transition:none; } }
 </style>
 </head>
 <body>
+<div class="grund"><i></i><i></i><i></i></div>
 <main>
-  <div class="over">PODCAST</div>
-  <h1>Schröder + Pröchel</h1>
+  <header>
+    <svg class="logo hell" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="-314.0 -304.0 584.0 587.0" style="isolation:isolate"><circle cx="-99" cy="-89" r="209" fill="#1F3A5F"/><circle cx="67" cy="80" r="197" fill="#C8553D"/><clipPath id="khella"><circle cx="-99" cy="-89" r="209"/></clipPath><circle cx="67" cy="80" r="197" fill="#1A181D" clip-path="url(#khella)"/><clipPath id="khelll"><rect x="-200" y="-200" width="200" height="400"/></clipPath><clipPath id="khellr"><rect x="0" y="-200" width="200" height="400"/></clipPath><path d="M0 54Q-19.8 54 -31.5 43.12Q-43.2 32.25 -43.2 12V-13.2Q-43.2 -33.45 -31.5 -44.32Q-19.8 -55.2 0 -55.2Q19.8 -55.2 31.5 -44.32Q43.2 -33.45 43.2 -13.2V12Q43.2 32.25 31.5 43.12Q19.8 54 0 54ZM0 36.3Q11.1 36.3 17.25 29.85Q23.4 23.4 23.4 12.6V-13.8Q23.4 -24.6 17.25 -31.05Q11.1 -37.5 0 -37.5Q-10.95 -37.5 -17.17 -31.05Q-23.4 -24.6 -23.4 -13.8V12.6Q-23.4 23.4 -17.17 29.85Q-10.95 36.3 0 36.3ZM16.65 -61.2Q11.55 -61.2 8.03 -64.42Q4.5 -67.65 4.5 -73.2Q4.5 -78.75 8.03 -81.97Q11.55 -85.2 16.65 -85.2Q21.9 -85.2 25.35 -81.97Q28.8 -78.75 28.8 -73.2Q28.8 -67.65 25.35 -64.42Q21.9 -61.2 16.65 -61.2ZM-16.65 -61.2Q-21.75 -61.2 -25.27 -64.42Q-28.8 -67.65 -28.8 -73.2Q-28.8 -78.75 -25.27 -81.97Q-21.75 -85.2 -16.65 -85.2Q-11.4 -85.2 -7.95 -81.97Q-4.5 -78.75 -4.5 -73.2Q-4.5 -67.65 -7.95 -64.42Q-11.4 -61.2 -16.65 -61.2Z" fill="#F7F6F2" clip-path="url(#khelll)"/><path d="M0 54Q-19.8 54 -31.5 43.12Q-43.2 32.25 -43.2 12V-13.2Q-43.2 -33.45 -31.5 -44.32Q-19.8 -55.2 0 -55.2Q19.8 -55.2 31.5 -44.32Q43.2 -33.45 43.2 -13.2V12Q43.2 32.25 31.5 43.12Q19.8 54 0 54ZM0 36.3Q11.1 36.3 17.25 29.85Q23.4 23.4 23.4 12.6V-13.8Q23.4 -24.6 17.25 -31.05Q11.1 -37.5 0 -37.5Q-10.95 -37.5 -17.17 -31.05Q-23.4 -24.6 -23.4 -13.8V12.6Q-23.4 23.4 -17.17 29.85Q-10.95 36.3 0 36.3ZM16.65 -61.2Q11.55 -61.2 8.03 -64.42Q4.5 -67.65 4.5 -73.2Q4.5 -78.75 8.03 -81.97Q11.55 -85.2 16.65 -85.2Q21.9 -85.2 25.35 -81.97Q28.8 -78.75 28.8 -73.2Q28.8 -67.65 25.35 -64.42Q21.9 -61.2 16.65 -61.2ZM-16.65 -61.2Q-21.75 -61.2 -25.27 -64.42Q-28.8 -67.65 -28.8 -73.2Q-28.8 -78.75 -25.27 -81.97Q-21.75 -85.2 -16.65 -85.2Q-11.4 -85.2 -7.95 -81.97Q-4.5 -78.75 -4.5 -73.2Q-4.5 -67.65 -7.95 -64.42Q-11.4 -61.2 -16.65 -61.2Z" fill="#F4A08C" clip-path="url(#khellr)"/></svg><svg class="logo dunkel" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="-314.0 -304.0 584.0 587.0" style="isolation:isolate"><circle cx="-99" cy="-89" r="209" fill="#F2EFE8"/><circle cx="67" cy="80" r="197" fill="#C8553D"/><clipPath id="kdunkela"><circle cx="-99" cy="-89" r="209"/></clipPath><circle cx="67" cy="80" r="197" fill="#102038" clip-path="url(#kdunkela)"/><clipPath id="kdunkell"><rect x="-200" y="-200" width="200" height="400"/></clipPath><clipPath id="kdunkelr"><rect x="0" y="-200" width="200" height="400"/></clipPath><path d="M0 54Q-19.8 54 -31.5 43.12Q-43.2 32.25 -43.2 12V-13.2Q-43.2 -33.45 -31.5 -44.32Q-19.8 -55.2 0 -55.2Q19.8 -55.2 31.5 -44.32Q43.2 -33.45 43.2 -13.2V12Q43.2 32.25 31.5 43.12Q19.8 54 0 54ZM0 36.3Q11.1 36.3 17.25 29.85Q23.4 23.4 23.4 12.6V-13.8Q23.4 -24.6 17.25 -31.05Q11.1 -37.5 0 -37.5Q-10.95 -37.5 -17.17 -31.05Q-23.4 -24.6 -23.4 -13.8V12.6Q-23.4 23.4 -17.17 29.85Q-10.95 36.3 0 36.3ZM16.65 -61.2Q11.55 -61.2 8.03 -64.42Q4.5 -67.65 4.5 -73.2Q4.5 -78.75 8.03 -81.97Q11.55 -85.2 16.65 -85.2Q21.9 -85.2 25.35 -81.97Q28.8 -78.75 28.8 -73.2Q28.8 -67.65 25.35 -64.42Q21.9 -61.2 16.65 -61.2ZM-16.65 -61.2Q-21.75 -61.2 -25.27 -64.42Q-28.8 -67.65 -28.8 -73.2Q-28.8 -78.75 -25.27 -81.97Q-21.75 -85.2 -16.65 -85.2Q-11.4 -85.2 -7.95 -81.97Q-4.5 -78.75 -4.5 -73.2Q-4.5 -67.65 -7.95 -64.42Q-11.4 -61.2 -16.65 -61.2Z" fill="#F2EFE8" clip-path="url(#kdunkell)"/><path d="M0 54Q-19.8 54 -31.5 43.12Q-43.2 32.25 -43.2 12V-13.2Q-43.2 -33.45 -31.5 -44.32Q-19.8 -55.2 0 -55.2Q19.8 -55.2 31.5 -44.32Q43.2 -33.45 43.2 -13.2V12Q43.2 32.25 31.5 43.12Q19.8 54 0 54ZM0 36.3Q11.1 36.3 17.25 29.85Q23.4 23.4 23.4 12.6V-13.8Q23.4 -24.6 17.25 -31.05Q11.1 -37.5 0 -37.5Q-10.95 -37.5 -17.17 -31.05Q-23.4 -24.6 -23.4 -13.8V12.6Q-23.4 23.4 -17.17 29.85Q-10.95 36.3 0 36.3ZM16.65 -61.2Q11.55 -61.2 8.03 -64.42Q4.5 -67.65 4.5 -73.2Q4.5 -78.75 8.03 -81.97Q11.55 -85.2 16.65 -85.2Q21.9 -85.2 25.35 -81.97Q28.8 -78.75 28.8 -73.2Q28.8 -67.65 25.35 -64.42Q21.9 -61.2 16.65 -61.2ZM-16.65 -61.2Q-21.75 -61.2 -25.27 -64.42Q-28.8 -67.65 -28.8 -73.2Q-28.8 -78.75 -25.27 -81.97Q-21.75 -85.2 -16.65 -85.2Q-11.4 -85.2 -7.95 -81.97Q-4.5 -78.75 -4.5 -73.2Q-4.5 -67.65 -7.95 -64.42Q-11.4 -61.2 -16.65 -61.2Z" fill="#F4A08C" clip-path="url(#kdunkelr)"/></svg>
+    <div><div class="over">PODCAST</div><h1>Schröder + Pröchel</h1></div>
+  </header>
 
   <!-- Link kaputt -->
   <section id="kaputt" class="card" hidden>
@@ -57,7 +86,7 @@
   <!-- Vorbereitung -->
   <section id="vorher" hidden>
     <div class="card">
-      <h2 id="hallo">Schön, dass du dabei bist</h2>
+      <h2 id="hallo" class="big">Schön, dass du dabei bist</h2>
       <p>Du redest gleich über diese Seite mit. Du brauchst einen Laptop oder Computer, ein Mikrofon und <b>Kopfhörer</b>.</p>
       <p class="soft">Ohne Kopfhörer landen die Stimmen der anderen in deinem Mikrofon und hallen in der Folge nach.</p>
     </div>
@@ -70,7 +99,7 @@
     </div>
     <div class="card">
       <h2>Mikrofon</h2>
-      <div class="row"><button class="softb" id="mikro">Mikrofon erlauben</button><span class="soft" id="mikrotext">Der Browser fragt gleich nach.</span></div>
+      <div class="row"><button id="mikro">Mikrofon erlauben</button><span class="soft" id="mikrotext">Der Browser fragt gleich nach.</span></div>
       <div id="wahl" hidden style="margin-top:12px">
         <select id="geraet"></select>
         <div class="meter"><i id="pegel0"></i></div>
@@ -78,7 +107,7 @@
       </div>
     </div>
     <div class="row">
-      <button class="main" id="los" disabled>Beitreten</button>
+      <button class="main gross" id="los" disabled>Beitreten</button>
       <span class="soft warn" id="fehler"></span>
     </div>
   </section>
@@ -86,20 +115,21 @@
   <!-- Im Gespräch -->
   <section id="drin" hidden>
     <div class="card">
-      <div class="row"><span class="dot" id="punkt"></span><span class="big" id="stand">Verbinde …</span></div>
-      <div class="clock" id="uhr" hidden>0:00</div>
+      <div class="row"><span class="dot" id="punkt"></span><span class="big" id="stand">Verbinde …</span><span class="platz"></span><span class="clock" id="uhr" hidden>0:00</span></div>
       <p class="soft" id="hinweis" style="margin-top:8px">Sobald die beiden da sind, hört ihr euch.</p>
-    </div>
-    <div class="card">
-      <h2>Dein Mikrofon</h2>
-      <div class="meter"><i id="pegel1"></i></div>
-      <div class="row" style="margin-top:14px">
-        <button class="softb" id="stumm">Stumm schalten</button>
-        <button class="softb" id="hand">Ich will was sagen</button>
+      <div style="margin-top:14px">
+        <div class="bahn"><canvas id="welle0"></canvas><span style="color:var(--accent)">Schröder + Pröchel</span><span class="recht" id="titel"></span></div>
+        <div class="haar"></div>
+        <div class="bahn"><canvas id="welle1"></canvas><span id="ich">Du</span><span class="recht" id="mitschnitt"></span></div>
       </div>
-      <p class="soft" id="mitschnitt" style="margin-top:12px"></p>
+      <div class="meter" hidden><i id="pegel1"></i></div>
     </div>
-    <div class="row"><button class="clay" id="ende">Gespräch verlassen</button></div>
+    <div class="row">
+      <button class="main gross" id="hand">Ich will was sagen</button>
+      <button class="gross" id="stumm">Stumm schalten</button>
+      <span class="platz"></span>
+      <button class="plain" id="ende">Gespräch verlassen</button>
+    </div>
   </section>
 
   <!-- Danach -->
@@ -110,11 +140,11 @@
       <p class="soft" id="groesse"></p>
       <div class="row" style="margin-top:8px">
         <button class="main" id="sichern">Tonspur sichern</button>
-        <button class="softb" id="loeschen" hidden>Vom Gerät löschen</button>
+        <button id="loeschen" hidden>Vom Gerät löschen</button>
       </div>
       <p class="soft" id="gesichert" style="margin-top:10px"></p>
     </div>
-    <p class="soft">Bitte lass diese Seite offen, bis die Datei gesichert ist.</p>
+    <p class="soft" id="offen">Bitte lass diese Seite offen, bis die Datei gesichert ist.</p>
   </section>
 </main>
 
