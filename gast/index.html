@@ -50,6 +50,13 @@
   button.an { background:color-mix(in srgb, var(--clay) 92%, transparent); color:#fff; }
   button:disabled { opacity:.4; cursor:default; }
   .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .bilder { position:relative; aspect-ratio:16/9; background:#000; border-radius:12px; overflow:hidden; margin-top:14px; }
+  .bilder video { display:block; }
+  #bild { width:100%; height:100%; object-fit:contain; }
+  #selbst { position:absolute; right:10px; bottom:10px; width:27%; aspect-ratio:16/9; object-fit:cover; border-radius:8px; transform:scaleX(-1);
+            box-shadow:0 0 0 1px rgba(255,255,255,.35); background:#111; }
+  #keinbild { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,.6); font-size:13px; padding:0 20px; text-align:center; }
+  #keinbild[hidden], #selbst[hidden], #bild[hidden] { display:none; }
   .platz { flex:1; }
   .meter { height:6px; background:var(--track); border-radius:3px; overflow:hidden; margin-top:10px; }
   .meter i { display:block; height:100%; width:0; background:var(--accent); border-radius:3px; transition:width .08s linear; }
@@ -117,6 +124,11 @@
     <div class="card">
       <div class="row"><span class="dot" id="punkt"></span><span class="big" id="stand">Verbinde …</span><span class="platz"></span><span class="clock" id="uhr" hidden>0:00</span></div>
       <p class="soft" id="hinweis" style="margin-top:8px">Sobald die beiden da sind, hört ihr euch.</p>
+      <div class="bilder" id="bilder" hidden>
+        <video id="bild" autoplay playsinline muted hidden></video>
+        <div id="keinbild">Die beiden haben gerade kein Bild an.</div>
+        <video id="selbst" autoplay playsinline muted hidden></video>
+      </div>
       <div style="margin-top:14px">
         <div class="bahn"><canvas id="welle0"></canvas><span style="color:var(--accent)">Schröder + Pröchel</span><span class="recht" id="titel"></span></div>
         <div class="haar"></div>
@@ -127,9 +139,11 @@
     <div class="row">
       <button class="main gross" id="hand">Ich will was sagen</button>
       <button class="gross" id="stumm">Stumm schalten</button>
+      <button class="gross" id="kamera" hidden>Kamera einschalten</button>
       <span class="platz"></span>
       <button class="plain" id="ende">Gespräch verlassen</button>
     </div>
+    <p class="soft" id="kamerahinweis" hidden style="margin-top:10px">Kamera: Dein Bild sehen nur die beiden, live. Aufgenommen wird nur dein Ton.</p>
   </section>
 
   <!-- Danach -->
