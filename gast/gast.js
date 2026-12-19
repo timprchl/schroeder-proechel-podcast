@@ -200,11 +200,16 @@ async function beitreten() {
     await mikrofon($("geraet").value);                       // mit der Kopfhörer-Angabe von jetzt
     raum = new LK.Room({ adaptiveStream: false, dynacast: false });
     raum.on(LK.RoomEvent.TrackSubscribed, track => {
+      if (track.kind === "video") { track.attach($("bild")); bilder(); return; }
       if (track.kind !== "audio") return;
       const a = track.attach(); a.hidden = true; document.body.append(a);
       try { const an = ctx.createAnalyser(); an.fftSize = 2048; ctx.createMediaStreamSource(new MediaStream([track.mediaStreamTrack])).connect(an); an.spur = track.sid; hoerer.push(an); } catch (e) {}
     });
-    raum.on(LK.RoomEvent.TrackUnsubscribed, track => { track.detach().forEach(e => e.remove()); const i = hoerer.findIndex(h => h.spur === track.sid); if (i >= 0) hoerer.splice(i, 1); });
+    raum.on(LK.RoomEvent.TrackMuted, bilder);
+    raum.on(LK.RoomEvent.TrackUnmuted, bilder);
+    raum.on(LK.RoomEvent.TrackUnsubscribed, track => {
+      if (track.kind === "video") { track.detach($("bild")); bilder(); return; }
+      track.detach().forEach(e => e.remove()); const i = hoerer.findIndex(h => h.spur === track.sid); if (i >= 0) hoerer.splice(i, 1); });
     raum.on(LK.RoomEvent.ParticipantConnected, lage);
     raum.on(LK.RoomEvent.ParticipantDisconnected, lage);
     raum.on(LK.RoomEvent.Reconnecting, () => { $("stand").textContent = "Verbindung wackelt, verbinde neu …"; $("punkt").className = "dot"; });
@@ -215,6 +220,7 @@ async function beitreten() {
       const lief = stand && stand.rec;
       try { stand = JSON.parse(new TextDecoder().decode(bytes)); } catch (e) { return; }
       if (stand.ton) { kannTon = true; bestaetige(stand.ton); }
+      if (stand.bild && !kannBild) { kannBild = true; show("kamera"); show("kamerahinweis"); }
       if (stand.rec && !lief) { marke = null; markeOffen = false; }     // eine neue Aufnahme läuft
       if (!stand.rec && lief) markeOffen = true;                         // zu Ende: Das nächste volle Stück schließt ab
       if (stand.ende) { beenden(); return; }      // die beiden haben den Raum geschlossen
@@ -239,6 +245,36 @@ async function beitreten() {
 }
 
 let stand = null;
+// Bild: nur zum Sehen. Das Bild der beiden groß, das eigene klein in der Ecke. Nichts davon wird aufgenommen.
+let kannBild = false, kamera = false;
+function bilder() {
+  if (!raum) return;
+  let ihres = false;
+  raum.remoteParticipants.forEach(p => p.videoTrackPublications.forEach(v => { if (v.isSubscribed && !v.isMuted && v.track) ihres = true; }));
+  $("bild").hidden = !ihres; $("keinbild").hidden = ihres; $("selbst").hidden = !kamera;
+  show("bilder", ihres || kamera);
+}
+async function schalteKamera() {
+  if (!raum) return;
+  $("kamera").disabled = true;
+  const an = !kamera;
+  try {
+    // klein gehalten (640 × 360, 24 Bilder, höchstens 0,5 Mbit/s): Der Ton hat immer Vorrang
+    await raum.localParticipant.setCameraEnabled(an, { resolution: { width: 640, height: 360, frameRate: 24 } },
+      { videoEncoding: { maxBitrate: 500000, maxFramerate: 24 }, simulcast: false });
+    kamera = an;
+    const pub = raum.localParticipant.getTrackPublication(LK.Track.Source.Camera);
+    if (pub && pub.track) { an ? pub.track.attach($("selbst")) : pub.track.detach($("selbst")); }
+    $("kamerahinweis").textContent = "Kamera: Dein Bild sehen nur die beiden, live. Aufgenommen wird nur dein Ton.";
+  } catch (e) {
+    kamera = false;
+    $("kamerahinweis").textContent = "Die Kamera lässt sich nicht einschalten. Erlaube sie im Browser (Schloss neben der Adresse) und versuch es noch einmal.";
+  }
+  $("kamera").textContent = kamera ? "Kamera ausschalten" : "Kamera einschalten";
+  $("kamera").disabled = false;
+  bilder();
+}
+
 function lage() {
   if (!raum || $("drin").hidden) return;
   const da = raum.remoteParticipants.size > 0, rec = da && stand && stand.rec;
@@ -312,6 +348,7 @@ async function danach() {
   $("geraet").onchange = () => mikrofon($("geraet").value).catch(() => {});
   $("los").onclick = beitreten;
   $("ende").onclick = verlassen;
+  $("kamera").onclick = schalteKamera;
   $("stumm").onclick = async () => { stumm = !stumm; if (werk) werk.port.postMessage({ stumm }); if (spur) { stumm ? await spur.mute() : await spur.unmute(); } $("stumm").textContent = stumm ? "Stumm · wieder einschalten" : "Stumm schalten"; $("stumm").classList.toggle("an", stumm); };
   $("hand").onclick = () => { if (raum) raum.localParticipant.publishData(new TextEncoder().encode("hand"), { reliable: true, topic: "gast" }); $("hand").textContent = "Gemeldet"; setTimeout(() => $("hand").textContent = "Ich will was sagen", 4000); };
 })();
