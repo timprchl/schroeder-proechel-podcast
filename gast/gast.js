@@ -192,10 +192,21 @@ function zeigeMitschnitt() {
   const offen = Math.max(0, frames * 2 - bestaetigt) / STUECK;          // Sekunden, die noch nicht bei den beiden liegen
   $("mitschnitt").textContent = "Mitschnitt " + zeit(frames / rate) + (offen > 20 ? " · " + zeit(offen) + " unterwegs" : "");
 }
-function pruefe() { $("los").disabled = !($("ok1").checked && $("ok2").checked && strom); }
+function pruefe() { $("los").disabled = !strom; }
+
+// ---- Einwilligung: Der Klick auf „Einverstanden und beitreten“ ist die Einwilligung. Zeitpunkt und Wortlaut gehen an die App,
+// die sie bei der Folge ablegt. Sie wird wiederholt, sobald die beiden (wieder) im Raum sind, bis die App sie bestätigt hat. ----
+let einwilligung = null, einwilligungDa = false;
+function meldeEinwilligung() {
+  if (!raum || !einwilligung || einwilligungDa || raum.state !== "connected") return;
+  raum.localParticipant.publishData(new TextEncoder().encode("einwilligung " + JSON.stringify(einwilligung)), { reliable: true, topic: "gast" }).catch(() => {});
+}
 
 async function beitreten() {
   $("los").disabled = true; $("fehler").textContent = "";
+  const e = $("einwilligung");
+  einwilligung = { fassung: e.dataset.fassung, zeit: new Date().toISOString(), name: NAME, text: e.innerText.trim(), geraet: navigator.userAgent };
+  einwilligungDa = false;
   try {
     await mikrofon($("geraet").value);                       // mit der Kopfhörer-Angabe von jetzt
     raum = new LK.Room({ adaptiveStream: false, dynacast: false });
@@ -210,7 +221,7 @@ async function beitreten() {
     raum.on(LK.RoomEvent.TrackUnsubscribed, track => {
       if (track.kind === "video") { track.detach($("bild")); bilder(); return; }
       track.detach().forEach(e => e.remove()); const i = hoerer.findIndex(h => h.spur === track.sid); if (i >= 0) hoerer.splice(i, 1); });
-    raum.on(LK.RoomEvent.ParticipantConnected, lage);
+    raum.on(LK.RoomEvent.ParticipantConnected, () => { lage(); setTimeout(meldeEinwilligung, 500); });
     raum.on(LK.RoomEvent.ParticipantDisconnected, lage);
     raum.on(LK.RoomEvent.Reconnecting, () => { $("stand").textContent = "Verbindung wackelt, verbinde neu …"; $("punkt").className = "dot"; });
     raum.on(LK.RoomEvent.Reconnected, lage);
@@ -220,6 +231,7 @@ async function beitreten() {
       const lief = stand && stand.rec;
       try { stand = JSON.parse(new TextDecoder().decode(bytes)); } catch (e) { return; }
       if (stand.ton) { kannTon = true; bestaetige(stand.ton); }
+      if (stand.ok && einwilligung && stand.ok === einwilligung.zeit) einwilligungDa = true; else meldeEinwilligung();
       if (stand.bild && !kannBild) { kannBild = true; show("kamera"); show("kamerahinweis"); }
       if (stand.rec && !lief) { marke = null; markeOffen = false; }     // eine neue Aufnahme läuft
       if (!stand.rec && lief) markeOffen = true;                         // zu Ende: Das nächste volle Stück schließt ab
@@ -231,6 +243,7 @@ async function beitreten() {
       { audioPreset: LK.AudioPresets.musicHighQuality, dtx: false, red: true, source: LK.Track.Source.Microphone });
     spur = pub.track;
     await raum.startAudio();
+    meldeEinwilligung();
     frames = 0; stuecke = 0; gesendet = 0; bestaetigt = 0; marke = null; markeOffen = false; kannTon = false;
     await Speicher.clear(); SITZUNG = crypto.getRandomValues(new Uint32Array(1))[0] || 1; nimmtAuf = true; sende();
     try { wach = await navigator.wakeLock.request("screen"); } catch (e) {}
@@ -340,7 +353,7 @@ async function danach() {
   if (NAME) $("hallo").textContent = "Schön, dass du dabei bist, " + NAME;
   await Speicher.open();
   show("vorher");
-  ["ok1", "ok2", "ok3"].forEach(i => $(i).onchange = pruefe);
+  $("ok3").onchange = () => { if (strom) mikrofon($("geraet").value).catch(() => {}); };
   $("mikro").onclick = async () => {
     try { await mikrofon(); show("wahl"); $("mikro").hidden = true; $("mikrotext").textContent = "Mikrofon ist bereit."; pruefe(); }
     catch (e) { $("mikrotext").textContent = "Der Browser gibt das Mikrofon nicht frei. Erlaube es in der Adresszeile und lade die Seite neu."; $("mikrotext").className = "soft warn"; }
