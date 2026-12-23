@@ -35,6 +35,8 @@
   p { margin:0 0 10px; } p:last-child { margin-bottom:0; }
   .soft { color:var(--soft); font-size:12px; }
   .gruppe { font-size:11px; font-weight:500; color:var(--soft); margin:0 0 6px; }
+  .rechtlich { max-height:260px; overflow-y:auto; padding:10px 12px; border:1px solid var(--line); border-radius:8px; font-size:12px; line-height:1.5; }
+  .rechtlich p { margin:0 0 8px; } .rechtlich p:last-child { margin:0; }
   label.check { display:flex; gap:10px; align-items:flex-start; padding:7px 0; cursor:pointer; }
   label.check input { margin-top:2px; width:16px; height:16px; accent-color:var(--accent); flex:none; }
   select { width:100%; font:inherit; padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:var(--sand); color:var(--ink); }
@@ -98,11 +100,20 @@
       <p class="soft">Ohne Kopfhörer landen die Stimmen der anderen in deinem Mikrofon und hallen in der Folge nach.</p>
     </div>
     <div class="card">
-      <h2>Bevor es losgeht</h2>
-      <label class="check"><input type="checkbox" id="ok1"><span>Ich bin einverstanden, dass das Gespräch aufgenommen und als Podcast-Folge veröffentlicht wird.</span></label>
-      <label class="check"><input type="checkbox" id="ok2"><span>Ich weiß, dass eine KI-Stimme („Margot“) mitredet und dass dafür mitgeschrieben wird, was gesagt wird.</span></label>
-      <label class="check"><input type="checkbox" id="ok3"><span>Ich trage Kopfhörer.</span></label>
-      <p class="soft" style="margin-top:8px">Dein Ton läuft über den Dienst LiveKit zu den beiden. Zusätzlich nimmt dein Browser deine Stimme in voller Qualität auf; die Datei bleibt auf deinem Gerät, bis du sie selbst weitergibst.</p>
+      <h2>Deine Einwilligung</h2>
+      <p>Mit einem Klick auf <b>„Einverstanden und beitreten“</b> willigst du gegenüber den Machern des Podcasts „Schröder + Pröchel“ in alles ein, was hier steht. Ohne diese Einwilligung kannst du nicht teilnehmen.</p>
+      <div class="rechtlich" id="einwilligung" data-fassung="2026-12-23">
+        <p><b>1. Aufnahme und Veröffentlichung.</b> Der Ton des Gesprächs wird aufgenommen, darf bearbeitet werden (schneiden, kürzen, Klang verbessern) und wird als Podcast-Folge veröffentlicht: im Podcast-Feed, auf Plattformen wie Spotify, Apple Podcasts und YouTube und auf den Seiten und Kanälen des Podcasts. Dabei werden dein Name und das, was du über dich sagst, genannt.</p>
+        <p><b>2. Ausschnitte, Texte und Werbung.</b> Ausschnitte aus dem Gespräch, Zitate, das Transkript, Kapitel und Shownotes dürfen ebenfalls veröffentlicht werden, auch als kurze Videos und Beiträge in sozialen Medien und zur Ankündigung der Folge.</p>
+        <p><b>3. Bild.</b> Schaltest du deine Kamera ein, sehen die beiden dich live. Dein Bild wird nicht aufgenommen und nicht veröffentlicht.</p>
+        <p><b>4. KI-Stimme „Margot“.</b> Im Gespräch redet eine KI-Stimme mit. Dafür wird automatisch mitgeschrieben, was gesagt wird, und dieser Text wird von KI-Diensten verarbeitet (derzeit Anthropic). Margots Beiträge können sich auf das beziehen, was du sagst, und sind Teil der Folge.</p>
+        <p><b>5. Puppentheater.</b> Die beiden dürfen eine Puppenfigur von dir gestalten, die an dein Aussehen und deine Stimme angelehnt ist (auch mit KI-Werkzeugen), und sie in ihren Puppentheater-Videos zeigen und veröffentlichen. Die Figur spricht dort mit deinen Aussagen aus dem Gespräch.</p>
+        <p><b>6. Rechte und Vergütung.</b> Du räumst den beiden an deinen Beiträgen die dafür nötigen einfachen Nutzungsrechte ein, zeitlich und räumlich unbeschränkt, für alle genannten Zwecke. Ein Honorar gibt es nicht.</p>
+        <p><b>7. Technik und Daten.</b> Dein Ton (und dein Bild, wenn du es einschaltest) läuft über den Dienst LiveKit. Zusätzlich nimmt dein Browser deine Stimme in voller Qualität auf und überträgt sie von selbst an die beiden. Die genannten Dienste können Daten auch in den USA verarbeiten. Gespeichert werden die Aufnahme, das Transkript, dein Name und der Zeitpunkt und Wortlaut dieser Einwilligung.</p>
+        <p><b>8. Widerruf.</b> Du kannst diese Einwilligung jederzeit für die Zukunft widerrufen, indem du dich bei den beiden meldest. Vor der Veröffentlichung nehmen sie deine Beiträge dann heraus. Nach der Veröffentlichung entfernen sie die Folge oder deine Beiträge aus ihren eigenen Kanälen; Kopien, die andere schon gespeichert oder weiterverbreitet haben, lassen sich nicht zurückholen.</p>
+        <p><b>9. Alter.</b> Du bist mindestens 18 Jahre alt. Bist du jünger, tritt bitte nicht bei und sprich vorher mit den beiden: Dann müssen deine Eltern zustimmen.</p>
+      </div>
+      <p class="soft" style="margin-top:8px">Fassung vom 23.12.2026. Zeitpunkt und Wortlaut deiner Einwilligung werden bei der Folge gespeichert.</p>
     </div>
     <div class="card">
       <h2>Mikrofon</h2>
@@ -112,9 +123,10 @@
         <div class="meter"><i id="pegel0"></i></div>
         <p class="soft" style="margin-top:8px">Sprich kurz: Der Balken sollte deutlich ausschlagen.</p>
       </div>
+      <label class="check" style="margin-top:8px"><input type="checkbox" id="ok3"><span>Ich trage Kopfhörer.</span></label>
     </div>
     <div class="row">
-      <button class="main gross" id="los" disabled>Beitreten</button>
+      <button class="main gross" id="los" disabled>Einverstanden und beitreten</button>
       <span class="soft warn" id="fehler"></span>
     </div>
   </section>
